@@ -18,6 +18,9 @@ public class JwtUtils {
     @Value("${jwt.expirationMs}")
     private int jwtExpirationMs;
 
+    @Value("${jwt.issuer}")
+    private String jwtIssuer;
+
 
     private SecretKey getSigningKey() {
         return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
@@ -26,6 +29,7 @@ public class JwtUtils {
     public String generateToken(String email) {
         return Jwts.builder()
                 .subject(email)
+                .issuer(jwtIssuer)
                 .issuedAt(new Date())
                 .expiration(new Date((new Date()).getTime() + jwtExpirationMs))
                 .signWith(getSigningKey())
@@ -43,7 +47,7 @@ public class JwtUtils {
 
     public boolean validateToken(String token) {
         try {
-            Jwts.parser().verifyWith(getSigningKey()).build().parseSignedClaims(token);
+            Jwts.parser().verifyWith(getSigningKey()).requireIssuer(jwtIssuer).build().parseSignedClaims(token);
             return true;
         } catch (Exception e) {
             return false;

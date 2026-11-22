@@ -2,7 +2,6 @@
 (() => {
     'use strict';
 
-    const tokenKey = 'accessToken';
     const $ = id => document.getElementById(id);
     let user = null;
 
@@ -10,30 +9,7 @@
     const isAdmin = () => user?.role === 'ROLE_ADMIN';
 
     async function api(path, { method = 'GET', body } = {}) {
-        const token = sessionStorage.getItem(tokenKey);
-        if (!token) throw Object.assign(new Error('Чтобы открыть профиль, сначала войди в аккаунт на главной странице.'), { status: 401 });
-
-        let response;
-        try {
-            response = await fetch(`/api/v1${path}`, {
-                method,
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    ...(body !== undefined ? { 'Content-Type': 'application/json' } : {})
-                },
-                ...(body !== undefined ? { body: JSON.stringify(body) } : {})
-            });
-        } catch (_) {
-            throw new Error('Не удалось связаться с сервером. Проверь, что backend запущен.');
-        }
-        if (!response.ok) {
-            let details = {};
-            try { details = await response.json(); } catch (_) { /* ответ без JSON */ }
-            const fieldErrors = details?.fieldErrors ? Object.values(details.fieldErrors).join('; ') : '';
-            throw Object.assign(new Error(fieldErrors || details?.message || `Ошибка сервера: ${response.status}`), { status: response.status });
-        }
-        if (response.status === 204) return null;
-        return response.json();
+        return AfishaAuth.api(path, { method, body, auth: true });
     }
 
     function showTab(name) {
@@ -163,7 +139,14 @@
     $('retryBtn').addEventListener('click', loadProfile);
     $('createEventForm').addEventListener('submit', createEvent);
     $('createEventForm').elements.startDateTime.min = localDateTimeNow();
-    $('logoutBtn').addEventListener('click', () => { sessionStorage.removeItem(tokenKey); location.assign('/'); });
+    $('logoutBtn').addEventListener('click', async () => {
+        try {
+            await AfishaAuth.logout();
+            location.assign('/');
+        } catch (error) {
+            alert(error.message);
+        }
+    });
     window.addEventListener('hashchange', () => {
         if (user) showTab(location.hash === '#admin' ? 'admin' : 'profile');
     });

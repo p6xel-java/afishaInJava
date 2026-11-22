@@ -11,8 +11,6 @@ import java.util.Optional;
 
 public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
-    Optional<Ticket> findByYookassaPaymentId(String paymentId);
-
     Optional<Ticket> findByTicketTokenHash(String hash);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

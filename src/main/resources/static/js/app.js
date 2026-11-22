@@ -4,9 +4,7 @@
 
     const $ = id => document.getElementById(id);
 
-    const tokenKey = 'accessToken';
-
-    let token = sessionStorage.getItem(tokenKey);
+    let token = AfishaAuth.getToken();
     let events = [];
     let visible = 9;
     let mode = 'login';
@@ -76,76 +74,8 @@
     // REST API
     // ==============================
 
-    async function api(
-        path,
-        { method = 'GET', body, auth = false } = {}
-    ) {
-        const headers = {};
-
-        if (body !== undefined) {
-            headers['Content-Type'] = 'application/json';
-        }
-
-        if (auth && token) {
-            headers.Authorization = `Bearer ${token}`;
-        }
-
-        let response;
-
-        try {
-            response = await fetch('/api/v1' + path, {
-                method,
-                headers,
-                body: body === undefined
-                    ? undefined
-                    : JSON.stringify(body)
-            });
-        } catch (_) {
-            throw new Error(
-                'Не удалось подключиться к серверу. Проверьте, запущен ли backend.'
-            );
-        }
-
-        if (!response.ok) {
-            let details;
-
-            try {
-                details = await response.json();
-            } catch (_) {
-                details = {};
-            }
-
-            const fields = details?.fieldErrors
-                ? Object.values(details.fieldErrors).join('; ')
-                : '';
-
-            throw new Error(
-                fields ||
-                details?.message ||
-                (
-                    response.status === 401 ||
-                    response.status === 403
-                        ? 'Требуется авторизация'
-                        : `Ошибка сервера: ${response.status}`
-                )
-            );
-        }
-
-        if (response.status === 204) {
-            return null;
-        }
-
-        const raw = await response.text();
-
-        if (!raw) {
-            return null;
-        }
-
-        try {
-            return JSON.parse(raw);
-        } catch (_) {
-            return raw;
-        }
+    async function api(path, { method = 'GET', body, auth = false } = {}) {
+        return AfishaAuth.api(path, { method, body, auth });
     }
 
     // ==============================
@@ -560,9 +490,8 @@
                     );
                 }
 
-                token = data.token;
-
-                sessionStorage.setItem(tokenKey, token);
+                AfishaAuth.setToken(data.token);
+                token = AfishaAuth.getToken();
 
                 authUI();
 
@@ -581,14 +510,15 @@
     // ВЫХОД ИЗ АККАУНТА
     // ==============================
 
-    $('logoutBtn').addEventListener('click', () => {
-        token = null;
-
-        sessionStorage.removeItem(tokenKey);
-
-        authUI();
-
-        toast('Вы вышли из аккаунта');
+    $('logoutBtn').addEventListener('click', async () => {
+        try {
+            await AfishaAuth.logout();
+            token = null;
+            authUI();
+            toast('Вы вышли из аккаунта');
+        } catch (error) {
+            toast(error.message);
+        }
     });
 
     // ==============================
@@ -619,7 +549,18 @@
     // ИНИЦИАЛИЗАЦИЯ
     // ==============================
 
+    window.addEventListener('afisha-auth-changed', () => {
+        token = AfishaAuth.getToken();
+        authUI();
+    });
+
     authUI();
+    AfishaAuth.getValidToken()
+        .catch(() => {})
+        .finally(() => {
+            token = AfishaAuth.getToken();
+            authUI();
+        });
     load();
 
 })();

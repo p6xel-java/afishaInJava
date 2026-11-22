@@ -1,24 +1,28 @@
 package com.example.afisha.controller;
 
-import com.example.afisha.dto.JwtResponseDto;
-import com.example.afisha.dto.LoginRequestDto;
-import com.example.afisha.dto.RegisterRequestDto;
-import com.example.afisha.dto.UserResponseDto;
+import com.example.afisha.dto.*;
+import com.example.afisha.service.RefreshTokenService;
 import com.example.afisha.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Duration;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -27,6 +31,16 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final UserService userService;
+    private final RefreshTokenService refreshTokenService;
+
+    @Value("${security.refresh-token.days}")
+    private int refreshTokenDays;
+
+    @Value("${security.refresh-token.secure-cookie}")
+    private boolean secureCookie;
+
+    @Value("${security.refresh-token.allowed-origin}")
+    private String allowedOrigin;
 
     @PostMapping("/register")
     @Operation(summary = "Регистрация пользователя", description = "Регистрация нового пользователя для покупки билетов")
@@ -113,8 +127,92 @@ public class AuthController {
                 }
                 """)))
     })
-    public JwtResponseDto login(@RequestBody @Valid LoginRequestDto loginDto) {
-        return userService.login(loginDto);
+    public JwtResponseDto login(@RequestBody @Valid LoginRequestDto loginDto, HttpServletResponse response) {
+        JwtResponseDto jwtResponse = userService.login(loginDto);
+        String refreshToken = refreshTokenService.createRefreshToken(loginDto.getEmail());
+        setRefreshCookie(response, refreshToken);
+        return jwtResponse;
+    }
+
+    @PostMapping("/refresh")
+    @Operation(summary = "Обновление Access Token", description = "Получение нового JWT токена без повторной авторизации")
+    public JwtResponseDto refresh(HttpServletRequest request, HttpServletResponse response) {
+        validateOrigin(request);
+        String token = getRefreshTokenFromCookie(request);
+        TokenPair tokenPair = refreshTokenService.refreshToken(token);
+
+        if (tokenPair == null) {
+            clearRefreshCookie(response);
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh Token недействитетелен или истек");
+        }
+
+        setRefreshCookie(response, tokenPair.getRefreshToken());
+        return new JwtResponseDto(tokenPair.getAccessToken());
+    }
+
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Выход из аккаунта", description = "Отзыв Refresh Token пользователя")
+    public void logout(HttpServletRequest request, HttpServletResponse response) {
+        validateOrigin(request);
+        String token = getRefreshTokenFromCookie(request);
+        refreshTokenService.revokeRefreshToken(token);
+        clearRefreshCookie(response);
+    }
+
+    private String getRefreshTokenFromCookie(HttpServletRequest request) {
+        Cookie[] cookies = request.getCookies();
+
+        if (cookies == null) {
+            return null;
+        }
+
+        for (Cookie cookie : cookies) {
+            if ("refreshToken".equals(cookie.getName())) {
+                return cookie.getValue();
+            }
+        }
+        return null;
+    }
+
+    private void setRefreshCookie(HttpServletResponse response, String token) {
+        ResponseCookie cookie = ResponseCookie.from("refreshToken", token)
+                .httpOnly(true)
+                .secure(secureCookie)
+                .sameSite("Strict")
+                .path("/api/v1/auth")
+                .maxAge(Duration.ofDays(refreshTokenDays)).build();
+
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    }
+
+
+    private void clearRefreshCookie(HttpServletResponse response) {
+        ResponseCookie cookie = ResponseCookie.from("refreshToken", "")
+                .httpOnly(true)
+                .secure(secureCookie)
+                .sameSite("Strict")
+                .path("/api/v1/auth")
+                .maxAge(0).build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+    }
+
+    private void validateOrigin(HttpServletRequest request) {
+        String requestedWith = request.getHeader("X-Requested-With");
+        String origin = request.getHeader("Origin");
+        String fetchSite = request.getHeader("Sec-Fetch-Site");
+
+        if (!"XMLHttpRequest".equals(requestedWith)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Некорректный запрос");
+        }
+
+        if (fetchSite != null && !fetchSite.equals("same-origin") && !fetchSite.equals("none")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Межсайтовый запрос запрещен");
+        }
+
+        if (origin != null && !origin.equals(allowedOrigin)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Недопустимый Origin");
+        }
     }
 
 }
