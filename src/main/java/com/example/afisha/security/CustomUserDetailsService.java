@@ -26,4 +26,13 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .authorities(user.getRole().name())
                 .build();
     }
+
+    public UserDetails loadUserById(Long id) throws UsernameNotFoundException{
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new UsernameNotFoundException("Пользователь не найден"));
+        return withUsername(user.getEmail())
+                .password(user.getPassword())
+                .authorities(user.getRole().name())
+                .build();
+    }
 }

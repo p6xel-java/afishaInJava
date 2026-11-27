@@ -1,6 +1,9 @@
 package com.example.afisha.controller;
 
 
+import com.example.afisha.dto.ChangeEmailRequestDto;
+import com.example.afisha.dto.ChangePasswordRequestDto;
+import com.example.afisha.dto.UpdateUserRequestDto;
 import com.example.afisha.dto.UserResponseDto;
 import com.example.afisha.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -11,12 +14,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/users")
@@ -65,4 +68,30 @@ public class UserController {
     public UserResponseDto getMyProfile(@AuthenticationPrincipal UserDetails userDetails) {
         return userService.getCurrentUser(userDetails.getUsername());
     }
+
+
+
+    @PatchMapping("/me")
+    @Operation(summary = "Редактирование профиля пользователя", security = @SecurityRequirement(name = "bearerAuth"))
+    public UserResponseDto updateMyProfile(@AuthenticationPrincipal UserDetails userDetails,
+                                           @RequestBody @Valid UpdateUserRequestDto updateDto) {
+        return userService.updateCurrentUser(userDetails.getUsername(), updateDto);
+    }
+
+
+    @PatchMapping("/me/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@AuthenticationPrincipal UserDetails userDetails,
+                               @RequestBody @Valid ChangePasswordRequestDto changeDto) {
+        userService.changePassword(userDetails.getUsername(), changeDto);
+
+    }
+
+    @PatchMapping("me/email")
+    @Operation(summary = "Изменение email пользователя", security = @SecurityRequirement(name = "bearerAuth"))
+    public UserResponseDto changeEmail(@AuthenticationPrincipal UserDetails userDetails,
+                                       @RequestBody @Valid ChangeEmailRequestDto changeDto) {
+        return userService.changeEmail(userDetails.getUsername(), changeDto);
+    }
+
 }

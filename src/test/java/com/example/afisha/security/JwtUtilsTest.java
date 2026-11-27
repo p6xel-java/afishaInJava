@@ -20,10 +20,10 @@ class JwtUtilsTest {
 
     @Test
     void generatedTokenIsValidAndContainsEmail() {
-        String token = jwtUtils.generateToken("example@mail.ru");
+        String token = jwtUtils.generateToken(1L);
         assertNotNull(token);
         assertTrue(jwtUtils.validateToken(token));
-        assertEquals("example@mail.ru", jwtUtils.getEmailFromToken(token));
+        assertEquals(1, jwtUtils.getUserIdFromToken(token));
     }
 
     @Test
@@ -34,7 +34,7 @@ class JwtUtilsTest {
     @Test
     void expiredTokenFailsValidation() {
         ReflectionTestUtils.setField(jwtUtils, "jwtExpirationMs", -60000);
-        String token = jwtUtils.generateToken("example@mail.ru");
+        String token = jwtUtils.generateToken(1L);
         assertFalse(jwtUtils.validateToken(token));
     }
 }

@@ -1,9 +1,6 @@
 package com.example.afisha.service;
 
-import com.example.afisha.dto.JwtResponseDto;
-import com.example.afisha.dto.LoginRequestDto;
-import com.example.afisha.dto.RegisterRequestDto;
-import com.example.afisha.dto.UserResponseDto;
+import com.example.afisha.dto.*;
 
 public interface UserService {
 
@@ -12,6 +9,12 @@ public interface UserService {
     JwtResponseDto login(LoginRequestDto loginDto);
 
     UserResponseDto getCurrentUser(String email);
+
+    UserResponseDto updateCurrentUser(String email, UpdateUserRequestDto updateDto);
+
+    void changePassword(String email, ChangePasswordRequestDto changeDto);
+
+    UserResponseDto changeEmail(String email, ChangeEmailRequestDto changeDto);
 
 
 }

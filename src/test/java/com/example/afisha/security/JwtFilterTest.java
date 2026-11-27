@@ -47,7 +47,7 @@ class JwtFilterTest {
     void validBearerTokenSetsAuthenticatedUser() throws Exception {
         when(request.getHeader("Authorization")).thenReturn("Bearer valid-token");
         when(jwtUtils.validateToken("valid-token")).thenReturn(true);
-        when(jwtUtils.getEmailFromToken("valid-token")).thenReturn("example@mail.ru");
+        when(jwtUtils.getUserIdFromToken("valid-token")).thenReturn(1L);
         UserDetails details = User.withUsername("example@mail.ru").password("password").authorities("ROLE_USER").build();
         when(userDetailsService.loadUserByUsername("example@mail.ru")).thenReturn(details);
 

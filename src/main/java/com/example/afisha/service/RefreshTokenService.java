@@ -100,7 +100,7 @@ public class RefreshTokenService {
         User user = refreshToken.getUser();
 
         String newRefreshToken = saveRefreshToken(user);
-        String newAccessToken = jwtUtils.generateToken(user.getEmail());
+        String newAccessToken = jwtUtils.generateToken(user.getId());
         return new TokenPair(newAccessToken, newRefreshToken);
     }
 

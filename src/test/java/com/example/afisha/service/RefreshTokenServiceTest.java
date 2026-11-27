@@ -106,7 +106,7 @@ class RefreshTokenServiceTest {
 
         when(refreshTokenRepository.findByTokenHashForUpdate(anyString())).thenReturn(Optional.of(oldToken));
 
-        when(jwtUtils.generateToken(user.getEmail())).thenReturn("new-access-token");
+        when(jwtUtils.generateToken(user.getId())).thenReturn("new-access-token");
 
         TokenPair result = refreshTokenService.refreshToken("old-refresh-token");
 
@@ -118,7 +118,7 @@ class RefreshTokenServiceTest {
 
         assertTrue(oldToken.isRevoked());
 
-        verify(jwtUtils).generateToken(user.getEmail());
+        verify(jwtUtils).generateToken(user.getId());
         verify(refreshTokenRepository).save(any(RefreshToken.class));
     }
 
@@ -130,7 +130,7 @@ class RefreshTokenServiceTest {
 
         assertNull(result);
 
-        verify(jwtUtils, never()).generateToken(anyString());
+        verify(jwtUtils, never()).generateToken(anyLong());
         verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
     }
 
@@ -162,7 +162,7 @@ class RefreshTokenServiceTest {
         assertNull(result);
         assertTrue(expiredToken.isRevoked());
 
-        verify(jwtUtils, never()).generateToken(anyString());
+        verify(jwtUtils, never()).generateToken(anyLong());
         verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
     }
 
@@ -180,7 +180,7 @@ class RefreshTokenServiceTest {
         assertNull(result);
         verify(refreshTokenRepository).revokeAllByUserId(user.getId());
 
-        verify(jwtUtils, never()).generateToken(anyString());
+        verify(jwtUtils, never()).generateToken(anyLong());
         verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
     }
 
