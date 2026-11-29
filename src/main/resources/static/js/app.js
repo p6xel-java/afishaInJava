@@ -184,8 +184,9 @@
         const canBuy =
             Number.isFinite(id) &&
             id > 0 &&
+            event.price != null &&
             Number.isFinite(cost) &&
-            cost > 0 &&
+            cost >= 0 &&
             Boolean(startDateTime) &&
             new Date(startDateTime) > new Date();
 
@@ -334,20 +335,19 @@
     // ПОКУПКА БИЛЕТОВ
     // ==============================
 
+
     async function buy(id) {
         if (!token) {
             openAuth();
-
-            toast(
-                'Чтобы купить билет, войдите в аккаунт.'
-            );
-
+            toast('Чтобы купить билет, войдите в аккаунт.');
             return;
         }
 
         const button = document.querySelector(
             `[data-event-id="${id}"]`
         );
+
+        const originalText = button?.textContent;
 
         if (button) {
             button.disabled = true;
@@ -363,27 +363,41 @@
                 auth: true
             });
 
+            // Бесплатное мероприятие
+            if (
+                result?.tickerId != null &&
+                result?.amontMinor === 0 &&
+                result?.confirmationUrl == null
+            ) {
+                toast('Вы успешно купили билет на это мероприятие!');
+                return;
+            }
+
+            // Платное мероприятие
             const url = result?.confirmationUrl;
 
-            if (
-                !url ||
-                new URL(url).protocol !== 'https:'
-            ) {
+            if (!url || new URL(url).protocol !== 'https:') {
                 throw new Error(
                     'Сервер не вернул корректную ссылку оплаты'
                 );
             }
 
             window.location.assign(url);
+
         } catch (error) {
+
             toast(error.message);
 
+        } finally {
+
+            // Всегда возвращаем кнопку в исходное состояние
             if (button) {
                 button.disabled = false;
-                button.textContent = 'Купить ↗';
+                button.textContent = originalText;
             }
         }
     }
+
 
     // ==============================
     // ЛИЧНЫЙ КАБИНЕТ

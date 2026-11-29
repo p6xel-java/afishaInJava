@@ -11,6 +11,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -65,9 +66,9 @@ class EventServiceImplTest {
 
     @Test
     void syncEventsDelegatesImportToTimepadService() {
-
+        ReflectionTestUtils.setField(eventService, "targetCount", 100);
         eventService.syncEvents();
-        verify(timepadService).importEventsFromTimepad("Санкт-Петербург",5);
+        verify(timepadService).importEventsFromTimepad("Санкт-Петербург", 100);
     }
 
     @Test

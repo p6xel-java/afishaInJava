@@ -76,7 +76,7 @@ public class PaymentService {
 
         BigDecimal price = event.getPrice();
 
-        if (price == null || price.signum() <= 0 || price.scale() > 2) {
+        if (price == null || price.signum() < 0 || price.scale() > 2) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Некорректная стоимость мероприятия");
         }
 
@@ -100,6 +100,18 @@ public class PaymentService {
         ticket.setStatus(TicketStatus.PENDING);
         ticket.setAmountMinor(amountMinor);
         ticket.setCurrency("RUB");
+
+        if (amountMinor == 0) {
+            ticket.setStatus(TicketStatus.PAID);
+            ticket.setPaidAt(Instant.now());
+            String token = tokens.newToken();
+            ticket.setTicketTokenHash(tokens.hash(token));
+            ticket = tickets.saveAndFlush(ticket);
+            mailer.sendTicket(ticket, token);
+            ticket.setEmailSendAt(Instant.now());
+            tickets.save(ticket);
+            return new PaymentInitResponse(ticket.getId(), null, 0L, "RUB");
+        }
 
         ticket = tickets.saveAndFlush(ticket);
 

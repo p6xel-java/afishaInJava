@@ -58,20 +58,42 @@ class EventControllerTest {
         verify(eventService).createEvent(request);
     }
 
+
     @Test
-    void importReturnsCountAndSuccessStatus() {
-
-        when(timepadService.importEventsFromTimepad("Санкт-Петербург", 2)).thenReturn(36);
-        ResponseEntity<Map<String, Object>> response = eventController.importEvents("Санкт-Петербург", 2);
-
+    void importReturnsSuccessWhenTargetIsReached() {
+        when(timepadService.importEventsFromTimepad("Санкт-Петербург", 100)).thenReturn(100);
+        ResponseEntity<Map<String, Object>> response = eventController.importEvents("Санкт-Петербург", 100);
         assertEquals(200, response.getStatusCode().value());
         assertNotNull(response.getBody());
-        assertEquals(36, response.getBody().get("importedCount"));
-
-        assertEquals("Импорт из Timepad завершен успешно", response.getBody().get("message"));
-
-        verify(timepadService).importEventsFromTimepad("Санкт-Петербург", 2);
+        assertEquals(100, response.getBody().get("requestedCount"));
+        assertEquals(100, response.getBody().get("importedCount"));
+        assertEquals(true, response.getBody().get("targetReached"));
+        assertEquals("Импорт успешно завершён", response.getBody().get("message"));
+        verify(timepadService).importEventsFromTimepad("Санкт-Петербург", 100);
     }
+
+    @Test
+    void importReturnsPartialSuccessWhenTargetIsNotReached() {
+        when(timepadService.importEventsFromTimepad("Санкт-Петербург", 100)).thenReturn(23);
+        ResponseEntity<Map<String, Object>> response = eventController.importEvents("Санкт-Петербург", 100);
+        assertEquals(200, response.getStatusCode().value());
+        assertNotNull(response.getBody());
+        assertEquals(100, response.getBody().get("requestedCount"));
+        assertEquals(23, response.getBody().get("importedCount"));
+        assertEquals(false, response.getBody().get("targetReached"));
+        assertEquals("Импорт завершён частично", response.getBody().get("message"));
+    }
+
+    @Test
+    void importReturnsZeroWhenNoNewEventsAreAvailable() {
+        when(timepadService.importEventsFromTimepad("Санкт-Петербург", 100)).thenReturn(0);
+        ResponseEntity<Map<String, Object>> response = eventController.importEvents("Санкт-Петербург", 100);
+        assertEquals(200, response.getStatusCode().value());
+        assertNotNull(response.getBody());
+        assertEquals(0, response.getBody().get("importedCount"));
+        assertEquals(false, response.getBody().get("targetReached"));
+    }
+
 
 
 }

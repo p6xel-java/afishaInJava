@@ -158,13 +158,19 @@ public class EventController {
 
     @PostMapping("/import")
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(summary = "Импорт мероприятий из Timepad", security = @SecurityRequirement(name = "bearerAuth"))
+    @Operation(summary = "Импорт уникальных мероприятий из Timepad",description = "Импортируем заданное количество новух уникальных мероприятий", security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<Map<String, Object>> importEvents(
             @RequestParam(defaultValue = "Санкт-Петербург") @NotBlank String location,
-            @RequestParam(defaultValue = "1") @Min(1) @Max(100) int pages) {
-        int count = timepadService.importEventsFromTimepad(location, pages);
+            @RequestParam(defaultValue = "100") @Min(1) @Max(1000) int count) {
+        int importedCount = timepadService.importEventsFromTimepad(location, count);
         return ResponseEntity.ok(Map.of(
-                "message", "Импорт из Timepad завершен успешно", "importedCount", count));
+                "message",
+                importedCount == count
+                        ? "Импорт успешно завершён"
+                        : "Импорт завершён частично",
+                "requestedCount", count,
+                "importedCount", importedCount,
+                "targetReached", importedCount == count));
     }
 
 

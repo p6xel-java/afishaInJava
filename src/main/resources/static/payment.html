@@ -37,6 +37,15 @@
             }
 
             const payment = await response.json();
+            if (
+                payment.tickerId != null &&
+                payment.amontMinor === 0 &&
+                payment.confirmationUrl == null
+            ) {
+                alert('Вы успешно купили билет на это мероприятие!');
+
+                return;
+            }
 
             window.location.assign(payment.confirmationUrl);
         });

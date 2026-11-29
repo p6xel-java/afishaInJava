@@ -21,13 +21,12 @@ public class EventServiceImpl implements EventService {
 
     private String location = "Санкт-Петербург";
 
-    @Value("${afisha.import.pages}")
-    private int pages;
+    @Value("${afisha.import.target-count}")
+    private int targetCount;
 
     @Override
     public void syncEvents() {
-
-        timepadService.importEventsFromTimepad(location, pages);
+        timepadService.importEventsFromTimepad(location, targetCount);
     }
 
     @Override

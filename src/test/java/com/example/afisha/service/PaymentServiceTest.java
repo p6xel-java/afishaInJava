@@ -101,7 +101,7 @@ class PaymentServiceTest {
     void rejectsInvalidPricesAndExpiredEvent() {
         Event event = validEvent();
         stubUserAndEvent(event);
-        for (BigDecimal price : new BigDecimal[]{null, BigDecimal.ZERO, new BigDecimal("-1"), new BigDecimal("1.001")}) {
+        for (BigDecimal price : new BigDecimal[]{null, new BigDecimal("-1"), new BigDecimal("1.001")}) {
             event.setPrice(price);
             assertEquals(HttpStatus.BAD_REQUEST,
                     assertThrows(ResponseStatusException.class, () -> service.create(9L)).getStatusCode());
@@ -230,5 +230,133 @@ class PaymentServiceTest {
         verifyNoInteractions(mailer, tokens);
         server.verify();
     }
+
+
+
+
+    @Test
+    void freeEventCreatesPaidTicketWithoutYookassa() {
+
+        Event event = validEvent();
+        event.setPrice(BigDecimal.ZERO);
+        stubUserAndEvent(event);
+        when(tickets.saveAndFlush(any(Ticket.class))).thenAnswer(invocation -> {
+                    Ticket ticket = invocation.getArgument(0);
+                    ticket.setId(15L);
+                    return ticket;});
+
+        when(tokens.newToken()).thenReturn("free-ticket-token");
+
+        when(tokens.hash("free-ticket-token")).thenReturn("hashed-free-ticket-token");
+
+        var result = service.create(9L);
+
+        assertAll(
+                () -> assertEquals(15L, result.getTickerId()),
+                () -> assertEquals(0L, result.getAmontMinor()),
+                () -> assertEquals("RUB", result.getCurrency()),
+                () -> assertNull(result.getConfirmationUrl()));
+
+        verify(tickets).saveAndFlush(argThat(ticket -> ticket.getStatus() == TicketStatus.PAID && ticket.getAmountMinor() == 0 && ticket.getPaidAt() != null && ticket.getYookassaPaymentId() == null && "hashed-free-ticket-token".equals(ticket.getTicketTokenHash())));
+
+        verify(mailer).sendTicket(any(Ticket.class), eq("free-ticket-token"));
+
+        server.verify();
+    }
+
+    @Test
+    void freeEventSavesTicketForCorrectUserAndEvent() {
+
+        authenticate();
+
+        Event event = validEvent();
+        event.setPrice(BigDecimal.ZERO);
+
+        User user = new User();
+
+        when(users.findByEmail("buyer@example.test")).thenReturn(Optional.of(user));
+
+        when(events.findById(9L)).thenReturn(Optional.of(event));
+
+        when(tickets.saveAndFlush(any(Ticket.class))).thenAnswer(invocation -> {
+                    Ticket ticket = invocation.getArgument(0);
+                    ticket.setId(15L);
+                    return ticket;});
+
+        when(tokens.newToken()).thenReturn("token");
+        when(tokens.hash("token")).thenReturn("hash");
+
+        service.create(9L);
+
+        verify(tickets).saveAndFlush(argThat(ticket -> ticket.getUser() == user && ticket.getEvent() == event && ticket.getStatus() == TicketStatus.PAID));
+
+        server.verify();
+    }
+
+    @Test
+    void expiredFreeEventCannotBePurchased() {
+
+        Event event = validEvent();
+
+        event.setPrice(BigDecimal.ZERO);
+
+        event.setStartDateTime(LocalDateTime.now().minusDays(1));
+
+        stubUserAndEvent(event);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> service.create(9L));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+
+        verifyNoInteractions(tickets, mailer, tokens);
+        server.verify();
+    }
+
+    @Test
+    void freeTicketContainsEmailSendDate() {
+
+        Event event = validEvent();
+
+        event.setPrice(BigDecimal.ZERO);
+
+        stubUserAndEvent(event);
+
+        when(tickets.saveAndFlush(any(Ticket.class))).thenAnswer(invocation -> {
+                    Ticket ticket = invocation.getArgument(0);
+                    ticket.setId(15L);
+                    return ticket;});
+
+        when(tokens.newToken()).thenReturn("token");
+        when(tokens.hash("token")).thenReturn("hash");
+
+        service.create(9L);
+
+        verify(tickets).save(argThat(ticket -> ticket.getEmailSendAt() != null && ticket.getPaidAt() != null));
+
+        server.verify();
+    }
+
+    @Test
+    void freeTicketFailsWhenEmailCannotBeSent() {
+
+        Event event = validEvent();
+        event.setPrice(BigDecimal.ZERO);
+        stubUserAndEvent(event);
+        when(tickets.saveAndFlush(any(Ticket.class))).thenAnswer(invocation -> {
+                    Ticket ticket = invocation.getArgument(0);
+                    ticket.setId(15L);
+                    return ticket;});
+
+        when(tokens.newToken()).thenReturn("token");
+        when(tokens.hash("token")).thenReturn("hash");
+
+        doThrow(new IllegalStateException("SMTP unavailable")).when(mailer).sendTicket(any(Ticket.class), eq("token"));
+
+        assertThrows(IllegalStateException.class, () -> service.create(9L));
+
+        verify(tickets, never()).save(any(Ticket.class));
+        server.verify();
+    }
+
 
 }

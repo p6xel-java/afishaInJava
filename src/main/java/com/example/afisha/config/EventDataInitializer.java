@@ -19,8 +19,8 @@ public class EventDataInitializer implements ApplicationRunner {
 
     private String location = "Санкт-Петербург";
 
-    @Value("${afisha.import.pages}")
-    private int pages;
+    @Value("${afisha.import.target-count}")
+    private int targetCount;
 
     @Override
     public void run(ApplicationArguments args) {
@@ -28,12 +28,12 @@ public class EventDataInitializer implements ApplicationRunner {
         log.info("Начинаем импорт мероприятий из Timepad");
 
         try {
-            int importedCount = timepadService.importEventsFromTimepad(location, pages);
+            int importedCount = timepadService.importEventsFromTimepad(location, targetCount);
 
             log.info("Импорт завершён. Добавлено мероприятий: {}", importedCount);
 
         } catch (Exception e) {
-            log.error("Ошибка автоматического импорта мероприятий из Timepad", e);
+            log.error("Ошибка импорта мероприятий из Timepad", e);
         }
     }
 }
