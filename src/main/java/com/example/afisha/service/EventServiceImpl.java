@@ -2,11 +2,11 @@ package com.example.afisha.service;
 
 import com.example.afisha.dto.EventRequestDto;
 import com.example.afisha.dto.EventResponseDto;
-import com.example.afisha.dto.kudago.KudaGoEventDto;
 import com.example.afisha.entity.Event;
 import com.example.afisha.exception.EventNotFoundException;
 import com.example.afisha.repository.EventRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -17,25 +17,17 @@ public class EventServiceImpl implements EventService {
 
     private final EventRepository eventRepository;
 
-    private final EventFetcherService eventFetcherService;
+    private final TimepadService timepadService;
 
+    private String location = "Санкт-Петербург";
+
+    @Value("${afisha.import.pages}")
+    private int pages;
 
     @Override
     public void syncEvents() {
-        List<KudaGoEventDto> externalEvents = eventFetcherService.fetchEventsFromExternalApi();
 
-        for (KudaGoEventDto externalDto: externalEvents) {
-            String externalIdStr = String.valueOf(externalDto.getId());
-
-            if (!eventRepository.existsByExternalId(externalIdStr)) {
-                Event event = new Event();
-                event.setExternalId(externalIdStr);
-                event.setTitle(externalDto.getTitle());
-                event.setDescription(externalDto.getDescription());
-
-                eventRepository.save(event);
-            }
-        }
+        timepadService.importEventsFromTimepad(location, pages);
     }
 
     @Override

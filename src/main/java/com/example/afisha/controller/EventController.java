@@ -3,7 +3,7 @@ package com.example.afisha.controller;
 import com.example.afisha.dto.EventRequestDto;
 import com.example.afisha.dto.EventResponseDto;
 import com.example.afisha.service.EventService;
-import com.example.afisha.service.KudaGoService;
+import com.example.afisha.service.TimepadService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -34,10 +34,11 @@ public class EventController {
 
     private final EventService eventService;
 
-    private final KudaGoService kudaGoService;
+    private final TimepadService timepadService;
 
 
     @PostMapping("/sync")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(hidden = true)
     public String syncEvents() {
         eventService.syncEvents();
@@ -157,14 +158,13 @@ public class EventController {
 
     @PostMapping("/import")
     @PreAuthorize("hasRole('ADMIN')")
-    @Operation(hidden = true)
+    @Operation(summary = "Импорт мероприятий из Timepad", security = @SecurityRequirement(name = "bearerAuth"))
     public ResponseEntity<Map<String, Object>> importEvents(
-            @RequestParam(defaultValue = "spb") @NotBlank String location,
+            @RequestParam(defaultValue = "Санкт-Петербург") @NotBlank String location,
             @RequestParam(defaultValue = "1") @Min(1) @Max(100) int pages) {
-        int count = kudaGoService.importEventsFromKudaGo(location, pages);
+        int count = timepadService.importEventsFromTimepad(location, pages);
         return ResponseEntity.ok(Map.of(
-                "message", "Импорт из KudeGo завершен успешно", "importedCount", count
-        ));
+                "message", "Импорт из Timepad завершен успешно", "importedCount", count));
     }
 
 

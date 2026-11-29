@@ -9,7 +9,7 @@ class RestClientConfigTest {
 
     @Test
     void createRestClientConfigTest() {
-        RestClient restClient = new RestClientConfig().kudaGoClient();
+        RestClient restClient = new RestClientConfig().timepadClient("https://api.timepad.ru/v1", "test-token");
         assertNotNull(restClient);
     }
 

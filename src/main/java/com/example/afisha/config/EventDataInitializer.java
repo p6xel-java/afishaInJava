@@ -1,9 +1,7 @@
 
 package com.example.afisha.config;
 
-import com.example.afisha.repository.EventRepository;
-import com.example.afisha.service.KudaGoService;
-
+import com.example.afisha.service.TimepadService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -17,45 +15,25 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class EventDataInitializer implements ApplicationRunner {
 
-    private final EventRepository eventRepository;
-    private final KudaGoService kudaGoService;
+    private final TimepadService timepadService;
 
-    @Value("${afisha.import.location:spb}")
-    private String location;
+    private String location = "Санкт-Петербург";
 
-    @Value("${afisha.import.pages:5}")
+    @Value("${afisha.import.pages}")
     private int pages;
 
     @Override
     public void run(ApplicationArguments args) {
 
-        long eventCount = eventRepository.count();
-
-        log.info("Количество мероприятий в БД: {}", eventCount);
-
-        if (eventCount > 0) {
-            log.info("База уже содержит мероприятия. Импорт пропущен.");
-            return;
-        }
-
-        log.info("Начинаем импорт мероприятий из KudaGo");
+        log.info("Начинаем импорт мероприятий из Timepad");
 
         try {
-            int importedCount =
-                    kudaGoService.importEventsFromKudaGo(
-                            location, pages
-                    );
+            int importedCount = timepadService.importEventsFromTimepad(location, pages);
 
-            log.info(
-                    "Импорт завершён. Загружено мероприятий: {}",
-                    importedCount
-            );
+            log.info("Импорт завершён. Добавлено мероприятий: {}", importedCount);
 
         } catch (Exception e) {
-            log.error(
-                    "Ошибка автоматического импорта мероприятий из KudaGo",
-                    e
-            );
+            log.error("Ошибка автоматического импорта мероприятий из Timepad", e);
         }
     }
 }

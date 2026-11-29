@@ -51,6 +51,8 @@ services:
       YOOKASSA_SHOP_ID: ${YOOKASSA_SHOP_ID}
       YOOKASSA_SECRET_KEY: ${YOOKASSA_SECRET_KEY}
 
+      TIMEPAD_API_TOKEN: ${TIMEPAD_API_TOKEN}
+
     depends_on:
       db:
         condition: service_healthy

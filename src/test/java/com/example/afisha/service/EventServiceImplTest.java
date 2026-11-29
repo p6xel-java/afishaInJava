@@ -2,7 +2,7 @@ package com.example.afisha.service;
 
 import com.example.afisha.dto.EventRequestDto;
 import com.example.afisha.dto.EventResponseDto;
-import com.example.afisha.dto.kudago.KudaGoEventDto;
+import com.example.afisha.dto.TimepadEventDto;
 import com.example.afisha.entity.Event;
 import com.example.afisha.repository.EventRepository;
 import org.junit.jupiter.api.Test;
@@ -32,8 +32,7 @@ class EventServiceImplTest {
     private EventServiceImpl eventService;
 
     @Mock
-    private EventFetcherService eventFetcherService;
-
+    private TimepadService timepadService;
 
     @Test
     void getAllEventsReturnsEmptyList() {
@@ -65,30 +64,10 @@ class EventServiceImplTest {
     }
 
     @Test
-    void syncSavesOnlyEventsThatDoNotAlreadyExist() {
-        KudaGoEventDto newEvent = externalEvent(100L, "New");
-        KudaGoEventDto oldEvent = externalEvent(200L, "Old");
-
-        when(eventFetcherService.fetchEventsFromExternalApi()).thenReturn(List.of(newEvent, oldEvent));
-        when(eventRepository.existsByExternalId("100")).thenReturn(false);
-        when(eventRepository.existsByExternalId("200")).thenReturn(true);
+    void syncEventsDelegatesImportToTimepadService() {
 
         eventService.syncEvents();
-
-        ArgumentCaptor<Event> captor = ArgumentCaptor.forClass(Event.class);
-        verify(eventRepository).save(captor.capture());
-
-        assertEquals("100", captor.getValue().getExternalId());
-        assertEquals("New", captor.getValue().getTitle());
-        assertEquals("Description New", captor.getValue().getDescription());
-        verify(eventRepository).existsByExternalId("200");
-    }
-
-    @Test
-    void syncWithEmptyExternalResponseDoesNotWriteToDatabase() {
-        when(eventFetcherService.fetchEventsFromExternalApi()).thenReturn(List.of());
-        eventService.syncEvents();
-        verify(eventRepository, never()).save(any());
+        verify(timepadService).importEventsFromTimepad("Санкт-Петербург",5);
     }
 
     @Test
@@ -130,12 +109,12 @@ class EventServiceImplTest {
         return event;
     }
 
-    private KudaGoEventDto externalEvent(Long id, String title) {
-        KudaGoEventDto dto = new KudaGoEventDto();
-        dto.setId(id);
-        dto.setTitle(title);
-        dto.setDescription("Description " + title);
-        return dto;
-    }
+//    private KudaGoEventDto externalEvent(Long id, String title) {
+//        KudaGoEventDto dto = new KudaGoEventDto();
+//        dto.setId(id);
+//        dto.setTitle(title);
+//        dto.setDescription("Description " + title);
+//        return dto;
+//    }
 
 }

@@ -3,7 +3,7 @@ package com.example.afisha.controller;
 import com.example.afisha.dto.EventRequestDto;
 import com.example.afisha.dto.EventResponseDto;
 import com.example.afisha.service.EventService;
-import com.example.afisha.service.KudaGoService;
+import com.example.afisha.service.TimepadService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -23,7 +23,7 @@ class EventControllerTest {
     private EventService eventService;
 
     @Mock
-    private KudaGoService kudaGoService;
+    private TimepadService timepadService;
 
     @InjectMocks
     private EventController eventController;
@@ -59,14 +59,18 @@ class EventControllerTest {
     }
 
     @Test
-    void importReturnsCountAddSuccessStatus() {
-        when(kudaGoService.importEventsFromKudaGo("spb", 2)).thenReturn(36);
-        ResponseEntity<Map<String, Object>> response = eventController.importEvents("spb", 2);
+    void importReturnsCountAndSuccessStatus() {
+
+        when(timepadService.importEventsFromTimepad("Санкт-Петербург", 2)).thenReturn(36);
+        ResponseEntity<Map<String, Object>> response = eventController.importEvents("Санкт-Петербург", 2);
+
         assertEquals(200, response.getStatusCode().value());
         assertNotNull(response.getBody());
         assertEquals(36, response.getBody().get("importedCount"));
-        assertTrue(response.getBody().get("message") instanceof String);
-        verify(kudaGoService).importEventsFromKudaGo("spb", 2);
+
+        assertEquals("Импорт из Timepad завершен успешно", response.getBody().get("message"));
+
+        verify(timepadService).importEventsFromTimepad("Санкт-Петербург", 2);
     }
 
 
