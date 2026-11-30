@@ -8,6 +8,7 @@ import com.example.afisha.repository.EventRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 import java.util.List;
 
@@ -59,11 +60,18 @@ public class EventServiceImpl implements EventService {
     private EventResponseDto mapToResponseDto(Event event) {
         EventResponseDto dto = new EventResponseDto();
         dto.setId(event.getId());
-        dto.setTitle(event.getTitle());
+        dto.setExternalId(event.getExternalId());
+        dto.setTitle(decodeHtml(event.getTitle()));
         dto.setDescription(event.getDescription());
-        dto.setVenue(event.getVenue());
+        dto.setVenue(decodeHtml(event.getVenue()));
         dto.setPrice(event.getPrice());
         dto.setStartDateTime(event.getStartDateTime());
         return dto;
+    }
+
+    private String decodeHtml(String value) {
+        return value == null
+                ? null
+                : HtmlUtils.htmlUnescape(value);
     }
 }

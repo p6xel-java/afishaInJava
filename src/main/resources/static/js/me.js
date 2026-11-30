@@ -17,6 +17,76 @@
     const isAdmin = () => user?.role === 'ROLE_ADMIN';
 
 
+    let ticketsLoading = false;
+
+    async function loadTickets() {
+
+        if (ticketsLoading) {
+            return;
+        }
+
+        ticketsLoading = true;
+
+        const status = $('ticketsStatus');
+        const container = $('ticketsList');
+        const refreshButton = $('refreshTicketsBtn');
+
+        refreshButton.disabled = true;
+
+        status.hidden = false;
+        status.textContent = 'Загружаем билеты…';
+
+        container.replaceChildren();
+
+        try {
+
+            const tickets = await api('/tickets/me');
+
+            if (!Array.isArray(tickets)) {
+                throw new Error(
+                    'Некорректный ответ сервера'
+                );
+            }
+
+            if (tickets.length === 0) {
+
+                status.textContent =
+                    'У тебя пока нет купленных билетов.';
+
+                return;
+            }
+
+            const fragment =
+                document.createDocumentFragment();
+
+            for (const ticket of tickets) {
+
+                fragment.appendChild(
+                    createTicketCard(ticket)
+                );
+            }
+
+            container.appendChild(fragment);
+
+            status.hidden = true;
+
+        } catch (error) {
+
+            container.replaceChildren();
+
+            status.hidden = false;
+
+            status.textContent =
+                error.status === 401 || error.status === 403
+                    ? 'Необходимо снова войти в аккаунт.'
+                    : 'Не удалось загрузить билеты. Попробуй ещё раз.';
+
+        } finally {
+
+            ticketsLoading = false;
+            refreshButton.disabled = false;
+        }
+    }
 
 
     async function api(
@@ -40,6 +110,7 @@
 
         const allowedTabs = [
             'profile',
+            'tickets',
             'settings',
             'admin'
         ];
@@ -54,6 +125,12 @@
 
         $('profileSection').hidden =
             name !== 'profile';
+        $('ticketsSection').hidden =
+            name !== 'tickets';
+
+        if (name === 'tickets') {
+            loadTickets();
+        }
 
         $('settingsSection').hidden =
             name !== 'settings';
@@ -93,6 +170,103 @@
         }
     }
 
+    function createTicketCard(ticket) {
+
+        const event = ticket.event || {};
+
+        const card = document.createElement('article');
+        card.className = 'info-card ticket-card';
+
+        const heading = document.createElement('div');
+        heading.className = 'ticket-heading';
+
+        const number = document.createElement('span');
+        number.className = 'ticket-number';
+
+        number.textContent =
+            `БИЛЕТ №${ticket.ticketId}`;
+
+        const status = document.createElement('span');
+        status.className = 'ticket-status';
+        status.textContent = '✓ Оплачен';
+
+        heading.append(number, status);
+
+        const title = document.createElement('h3');
+        title.textContent =
+            event.title || 'Мероприятие';
+
+        const details = document.createElement('div');
+        details.className = 'ticket-details';
+
+        details.append(
+            createTicketDetail(
+                'Место проведения',
+                event.venue || 'Уточняется'
+            ),
+
+            createTicketDetail(
+                'Дата мероприятия',
+                formatTicketDate(event.startDateTime)
+            ),
+
+            createTicketDetail(
+                'Дата покупки',
+                formatTicketDate(ticket.paidAt)
+            )
+        );
+
+        const notice = document.createElement('p');
+
+        notice.className = 'ticket-notice';
+
+        notice.textContent =
+            'Для входа используй QR-код из письма о покупке билета.';
+
+        card.append(
+            heading,
+            title,
+            details,
+            notice
+        );
+
+        return card;
+    }
+
+    function createTicketDetail(label, value) {
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'ticket-detail';
+
+        const name = document.createElement('span');
+        name.textContent = label;
+
+        const content = document.createElement('strong');
+        content.textContent = value;
+
+        wrapper.append(name, content);
+
+        return wrapper;
+    }
+
+
+    function formatTicketDate(value) {
+
+        if (!value) {
+            return 'Уточняется';
+        }
+
+        const date = new Date(value);
+
+        if (Number.isNaN(date.getTime())) {
+            return 'Уточняется';
+        }
+
+        return new Intl.DateTimeFormat('ru-RU', {
+            dateStyle: 'long',
+            timeStyle: 'short'
+        }).format(date);
+    }
 
     function getCurrentTab() {
 
@@ -179,6 +353,7 @@
 
         $('loadingCard').hidden = false;
         $('errorCard').hidden = true;
+        $('ticketsSection').hidden = true;
 
         $('profileSection').hidden = true;
         $('settingsSection').hidden = true;
@@ -992,6 +1167,11 @@
                 showTab(getCurrentTab());
             }
         }
+    );
+
+    $('refreshTicketsBtn').addEventListener(
+        'click',
+        loadTickets
     );
 
     loadProfile();

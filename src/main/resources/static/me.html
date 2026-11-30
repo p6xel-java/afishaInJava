@@ -85,6 +85,13 @@
             </button>
 
             <button class="side-link"
+                    data-tab="tickets"
+                    type="button">
+                <span>▤</span>
+                Мои билеты
+            </button>
+
+            <button class="side-link"
                     data-tab="settings"
                     type="button">
                 <span>⚙</span>
@@ -255,6 +262,49 @@
                         Управлять мероприятиями ↗
                     </button>
 
+                </div>
+
+            </section>
+
+            <!-- КУПЛЕННЫЕ БИЛЕТЫ -->
+
+            <section id="ticketsSection"
+                     hidden
+                     aria-labelledby="ticketsTitle">
+
+                <div class="section-heading">
+
+                    <div>
+                        <div class="eyebrow text-violet">
+                            ТВОИ МЕРОПРИЯТИЯ
+                        </div>
+
+                        <h2 id="ticketsTitle">
+                            Мои билеты<span class="period">.</span>
+                        </h2>
+
+                        <p>
+                            Все приобретённые билеты в одном месте.
+                        </p>
+                    </div>
+
+                    <button class="btn btn-outline"
+                            id="refreshTicketsBtn"
+                            type="button">
+                        ↻ Обновить
+                    </button>
+
+                </div>
+
+                <div id="ticketsStatus"
+                     class="state-card"
+                     role="status"
+                     aria-live="polite"
+                     hidden>
+                </div>
+
+                <div id="ticketsList"
+                     class="tickets-list">
                 </div>
 
             </section>

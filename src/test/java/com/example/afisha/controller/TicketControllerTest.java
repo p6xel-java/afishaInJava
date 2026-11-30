@@ -7,6 +7,7 @@ import com.example.afisha.entity.Ticket;
 import com.example.afisha.entity.TicketStatus;
 import com.example.afisha.repository.TicketRepository;
 import com.example.afisha.service.EventService;
+import com.example.afisha.service.TicketService;
 import com.example.afisha.service.TicketTokenService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,9 +15,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -31,6 +34,8 @@ class TicketControllerTest {
     private TicketTokenService tokens;
     @Mock
     private EventService events;
+    @Mock
+    private TicketService ticketService;
     @InjectMocks
     private TicketController controller;
 
@@ -79,6 +84,38 @@ class TicketControllerTest {
         assertEquals("PAID", response.getStatus());
         assertEquals(paidAt, response.getPaidAt());
         assertSame(eventDto, response.getEvent());
+    }
+
+    @Test
+    void returnsCurrentUserTickets() {
+
+        UserDetails userDetails = mock(UserDetails.class);
+        when(userDetails.getUsername()).thenReturn("user@example.com");
+        TicketResponseDto ticket = new TicketResponseDto(12L, "PAID", Instant.parse("2026-11-20T10:00:00Z"), new EventResponseDto());
+        when(ticketService.getPurchasedTickets("user@example.com")).thenReturn(List.of(ticket));
+        List<TicketResponseDto> response = controller.getMyTickets(userDetails);
+        assertEquals(1, response.size());
+        assertEquals(12L, response.get(0).getTicketId());
+        verify(ticketService).getPurchasedTickets("user@example.com");
+    }
+
+
+    @Test
+    void returnsEmptyPurchasedTicketsList() {
+
+        UserDetails userDetails = mock(UserDetails.class);
+        when(userDetails.getUsername()).thenReturn("user@example.com");
+        when(ticketService.getPurchasedTickets("user@example.com")).thenReturn(List.of());
+        assertTrue(controller.getMyTickets(userDetails).isEmpty());
+    }
+
+
+    @Test
+    void rejectsUnauthenticatedUser() {
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class, () -> controller.getMyTickets(null));
+        assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
+        verifyNoInteractions(ticketService);
     }
 
 }
