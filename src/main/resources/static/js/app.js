@@ -1,3 +1,4 @@
+
 (() => {
     'use strict';
 
@@ -7,6 +8,9 @@
     let events = [];
     let visible = 9;
     let mode = 'login';
+
+    let eventsLoading = false;
+    let eventsLoadFailed = false;
 
     // ==============================
     // УТИЛИТЫ
@@ -56,17 +60,65 @@
             "'": '&#39;'
         }[char]));
 
-    function toast(message) {
-        const element = $('toast');
+    // ==============================
+    // УВЕДОМЛЕНИЯ И ОШИБКИ
+    // ==============================
 
-        element.textContent = message;
-        element.classList.add('show');
+    function toast(message, type = 'info') {
+        AfishaNotifications.show(message, type);
+    }
 
-        clearTimeout(toast.timer);
+    function getErrorMessage(error) {
 
-        toast.timer = setTimeout(() => {
-            element.classList.remove('show');
-        }, 4500);
+        if (error instanceof AfishaAuth.ApiError) {
+            return error.message;
+        }
+
+        return 'Не удалось выполнить действие. ' +
+            'Попробуйте ещё раз.';
+    }
+
+    function showError(error, title) {
+
+        console.error(title, error);
+
+        AfishaNotifications.error(error, title);
+    }
+
+    function clearFormError() {
+
+        $('formError').textContent = '';
+
+        $('authForm')
+            .querySelectorAll('[aria-invalid="true"]')
+            .forEach(input => {
+                input.removeAttribute('aria-invalid');
+            });
+    }
+
+    function showFormError(error) {
+
+        console.error('Ошибка авторизации:', error);
+
+        clearFormError();
+
+        $('formError').textContent =
+            getErrorMessage(error);
+
+        const fieldErrors = error.fieldErrors || {};
+
+        Object.keys(fieldErrors).forEach(field => {
+
+            const input = $('authForm')
+                .elements.namedItem(field);
+
+            if (input instanceof HTMLElement) {
+                input.setAttribute(
+                    'aria-invalid',
+                    'true'
+                );
+            }
+        });
     }
 
     // ==============================
@@ -77,7 +129,12 @@
         path,
         { method = 'GET', body, auth = false } = {}
     ) {
-        return AfishaAuth.api(path, { method, body, auth });
+
+        return AfishaAuth.api(path, {
+            method,
+            body,
+            auth
+        });
     }
 
     // ==============================
@@ -85,6 +142,7 @@
     // ==============================
 
     function authUI() {
+
         const logged = Boolean(token);
 
         $('authBtn').hidden = logged;
@@ -98,16 +156,20 @@
     }
 
     function openAuth(next = 'login') {
+
         mode = next;
 
         $('modalCover').hidden = false;
+
         $('authForm').reset();
-        $('formError').textContent = '';
+
+        clearFormError();
 
         renderModal();
     }
 
     function renderModal() {
+
         const signup = mode === 'register';
 
         $('modalTitle').textContent = signup
@@ -141,10 +203,14 @@
             : 'Зарегистрироваться';
 
         button.addEventListener('click', () => {
-            mode = signup ? 'login' : 'register';
+
+            mode = signup
+                ? 'login'
+                : 'register';
 
             $('authForm').reset();
-            $('formError').textContent = '';
+
+            clearFormError();
 
             renderModal();
         });
@@ -157,6 +223,7 @@
     // ==============================
 
     function card(event, index) {
+
         const id = Number(event.id);
 
         const title = escapeHtml(
@@ -175,10 +242,13 @@
         const startDateTime = event.startDateTime;
 
         const badge = startDateTime
-            ? new Date(startDateTime).toLocaleDateString('ru-RU', {
-                day: 'numeric',
-                month: 'short'
-            })
+            ? new Date(startDateTime).toLocaleDateString(
+                'ru-RU',
+                {
+                    day: 'numeric',
+                    month: 'short'
+                }
+            )
             : 'Дата уточняется';
 
         const cost = Number(event.price);
@@ -196,13 +266,17 @@
 
         return `
             <article class="event-card">
+
                 <div class="event-art">
 
                     <span class="event-date-badge">
                         ${escapeHtml(badge)}
                     </span>
 
-                    <span class="art-symbol" aria-hidden="true">
+                    <span
+                        class="art-symbol"
+                        aria-hidden="true"
+                    >
                         ${symbols[index % symbols.length]}
                     </span>
 
@@ -245,7 +319,9 @@
                         </button>
 
                     </div>
+
                 </div>
+
             </article>
         `;
     }
@@ -268,7 +344,7 @@
         const secondValid = Number.isFinite(secondPrice);
 
         // Мероприятия без указанной цены
-        // всегда располагаются в конце списка.
+        // всегда находятся в конце списка.
 
         if (!firstValid && !secondValid) {
             return 0;
@@ -305,7 +381,7 @@
         const secondValid = Number.isFinite(secondDate);
 
         // Мероприятия без корректной даты
-        // всегда располагаются в конце списка.
+        // всегда находятся в конце списка.
 
         if (!firstValid && !secondValid) {
             return 0;
@@ -330,6 +406,15 @@
 
     function render() {
 
+        // Не заменяем сообщение об ошибке загрузки
+        // сообщением об отсутствии мероприятий.
+
+        if (eventsLoading || eventsLoadFailed) {
+            return;
+        }
+
+        $('status').classList.remove('status-error');
+
         const query = $('searchInput')
             .value
             .trim()
@@ -352,33 +437,33 @@
 
             switch (sort) {
 
-                // По дате: сначала ближайшие
                 case 'dateAsc':
+
                     return compareDates(a, b, true);
 
-                // По дате: сначала дальние
                 case 'dateDesc':
+
                     return compareDates(a, b, false);
 
-                // По цене: сначала дешёвые
                 case 'priceAsc':
+
                     return comparePrices(a, b, true)
                         || compareDates(a, b, true);
 
-                // По цене: сначала дорогие
                 case 'priceDesc':
+
                     return comparePrices(a, b, false)
                         || compareDates(a, b, true);
 
-                // По названию
                 case 'title':
+
                     return text(a.title).localeCompare(
                         text(b.title),
                         'ru'
                     );
 
-                // Сортировка по умолчанию
                 default:
+
                     return compareDates(a, b, true);
             }
         });
@@ -388,7 +473,8 @@
             .map(card)
             .join('');
 
-        $('showMoreBtn').hidden = filtered.length <= visible;
+        $('showMoreBtn').hidden =
+            filtered.length <= visible;
 
         $('status').textContent = filtered.length
             ? `Найдено событий: ${filtered.length}`
@@ -401,15 +487,37 @@
 
     async function load() {
 
-        $('status').textContent = 'Загружаем мероприятия…';
+        if (eventsLoading) {
+            return;
+        }
+
+        eventsLoading = true;
+        eventsLoadFailed = false;
+
+        const status = $('status');
+        const refreshButton = $('refreshBtn');
+
+        const originalText = refreshButton.textContent;
+
+        refreshButton.disabled = true;
+        refreshButton.textContent = 'Загрузка…';
+
+        status.classList.remove('status-error');
+
+        status.textContent = 'Загружаем мероприятия…';
+
+        $('eventGrid').replaceChildren();
+
+        $('showMoreBtn').hidden = true;
 
         try {
 
             const data = await api('/events');
 
             if (!Array.isArray(data)) {
-                throw new Error(
-                    'Неверный формат списка мероприятий'
+
+                throw new AfishaAuth.ApiError(
+                    'Получен некорректный ответ сервера.'
                 );
             }
 
@@ -419,15 +527,41 @@
 
             visible = 9;
 
-            render();
-
         } catch (error) {
 
-            $('status').textContent = error.message;
+            eventsLoadFailed = true;
+
+            events = [];
+
+            $('heroCount').textContent = '—';
+
+            status.classList.add('status-error');
+
+            status.textContent =
+                'Не удалось загрузить мероприятия.\n' +
+                getErrorMessage(error) +
+                '\nНажмите «Обновить», чтобы повторить попытку.';
 
             $('eventGrid').replaceChildren();
 
             $('showMoreBtn').hidden = true;
+
+            showError(
+                error,
+                'Ошибка загрузки мероприятий'
+            );
+
+        } finally {
+
+            eventsLoading = false;
+
+            refreshButton.disabled = false;
+
+            refreshButton.textContent = originalText;
+
+            if (!eventsLoadFailed) {
+                render();
+            }
         }
     }
 
@@ -435,13 +569,37 @@
     // ПОКУПКА БИЛЕТОВ
     // ==============================
 
+    const pendingPurchases = new Set();
+
     async function buy(id) {
 
-        if (!token) {
-            openAuth();
-            toast('Чтобы купить билет, войдите в аккаунт.');
+        if (!Number.isInteger(id) || id <= 0) {
+
+            toast(
+                'Некорректный идентификатор мероприятия.',
+                'error'
+            );
+
             return;
         }
+
+        if (!token) {
+
+            openAuth();
+
+            toast(
+                'Чтобы купить билет, войдите в аккаунт.',
+                'warning'
+            );
+
+            return;
+        }
+
+        if (pendingPurchases.has(id)) {
+            return;
+        }
+
+        pendingPurchases.add(id);
 
         const button = document.querySelector(
             `[data-event-id="${id}"]`
@@ -449,20 +607,27 @@
 
         const originalText = button?.textContent;
 
+        let purchaseCompleted = false;
+
         if (button) {
+
             button.disabled = true;
+
             button.textContent = 'Создаём платёж…';
         }
 
         try {
 
-            const result = await api('/payments/intent', {
-                method: 'POST',
-                body: {
-                    eventId: id
-                },
-                auth: true
-            });
+            const result = await api(
+                '/payments/intent',
+                {
+                    method: 'POST',
+                    body: {
+                        eventId: id
+                    },
+                    auth: true
+                }
+            );
 
             // Бесплатное мероприятие
 
@@ -471,9 +636,19 @@
                 result?.amontMinor === 0 &&
                 result?.confirmationUrl == null
             ) {
-                toast(
-                    'Вы успешно купили билет на это мероприятие!'
+
+                purchaseCompleted = true;
+
+                AfishaNotifications.success(
+                    'Билет успешно приобретён. ' +
+                    'Проверьте личный кабинет и электронную почту.',
+                    'Билет приобретён'
                 );
+
+                if (button) {
+                    button.textContent = 'Билет получен ✓';
+                }
+
                 return;
             }
 
@@ -481,22 +656,55 @@
 
             const url = result?.confirmationUrl;
 
-            if (!url || new URL(url).protocol !== 'https:') {
-                throw new Error(
-                    'Сервер не вернул корректную ссылку оплаты'
+            let paymentUrl;
+
+            try {
+
+                paymentUrl = new URL(url);
+
+                if (paymentUrl.protocol !== 'https:') {
+                    throw new Error();
+                }
+
+            } catch (_) {
+
+                throw new AfishaAuth.ApiError(
+                    'Не удалось получить корректную ссылку ' +
+                    'для оплаты. Проверьте личный кабинет ' +
+                    'перед повторной покупкой.'
                 );
             }
 
-            window.location.assign(url);
+            window.location.assign(paymentUrl.href);
+
+            purchaseCompleted = true;
 
         } catch (error) {
 
-            toast(error.message);
+            showError(
+                error,
+                'Не удалось купить билет'
+            );
+
+            if (error.status === 401) {
+
+                token = AfishaAuth.getToken();
+
+                authUI();
+
+                if (!token) {
+                    openAuth();
+                }
+            }
 
         } finally {
 
-            if (button) {
+            pendingPurchases.delete(id);
+
+            if (button && !purchaseCompleted) {
+
                 button.disabled = false;
+
                 button.textContent = originalText;
             }
         }
@@ -509,7 +717,9 @@
     function openProfile() {
 
         if (!token) {
+
             openAuth();
+
             return;
         }
 
@@ -522,34 +732,54 @@
 
     $('eventGrid').addEventListener('click', event => {
 
-        const button = event.target.closest('[data-event-id]');
+        const button = event.target.closest(
+            '[data-event-id]'
+        );
 
-        if (button) {
+        if (button && !button.disabled) {
+
             buy(Number(button.dataset.eventId));
         }
     });
 
     $('authBtn').addEventListener('click', () => {
+
         openAuth();
     });
 
     $('registerBtn').addEventListener('click', () => {
+
         openAuth('register');
     });
 
     $('modalClose').addEventListener('click', () => {
+
         $('modalCover').hidden = true;
     });
 
     $('modalCover').addEventListener('click', event => {
+
         if (event.target === $('modalCover')) {
+
             $('modalCover').hidden = true;
         }
     });
 
     document.addEventListener('keydown', event => {
+
         if (event.key === 'Escape') {
+
             $('modalCover').hidden = true;
+        }
+    });
+
+    // Убираем подсветку поля после его изменения.
+
+    $('authForm').addEventListener('input', event => {
+
+        if (event.target instanceof HTMLElement) {
+
+            event.target.removeAttribute('aria-invalid');
         }
     });
 
@@ -557,88 +787,133 @@
     // РЕГИСТРАЦИЯ И ВХОД
     // ==============================
 
-    $('authForm').addEventListener('submit', async event => {
+    let authLoading = false;
 
-        event.preventDefault();
+    $('authForm').addEventListener(
+        'submit',
+        async event => {
 
-        const form = event.currentTarget;
-        const submit = $('submitBtn');
-        const raw = new FormData(form);
+            event.preventDefault();
 
-        let body = {
-            email: raw.get('email'),
-            password: raw.get('password')
-        };
+            if (authLoading) {
+                return;
+            }
 
-        if (mode === 'register') {
+            authLoading = true;
 
-            body = {
-                ...body,
-                firstName: raw.get('firstName'),
-                lastName: raw.get('lastName')
+            const form = event.currentTarget;
+            const submit = $('submitBtn');
+            const raw = new FormData(form);
+
+            const currentMode = mode;
+
+            let body = {
+                email: raw.get('email'),
+                password: raw.get('password')
             };
-        }
 
-        submit.disabled = true;
+            if (currentMode === 'register') {
 
-        $('formError').textContent = '';
+                body = {
+                    ...body,
+                    firstName: raw.get('firstName'),
+                    lastName: raw.get('lastName')
+                };
+            }
 
-        try {
+            submit.disabled = true;
 
-            if (mode === 'register') {
+            submit.textContent = currentMode === 'register'
+                ? 'Регистрация…'
+                : 'Вход…';
 
-                await api('/auth/register', {
-                    method: 'POST',
-                    body
-                });
+            clearFormError();
 
-                toast('Аккаунт создан. Теперь войдите.');
+            try {
 
-                mode = 'login';
+                if (currentMode === 'register') {
 
-                renderModal();
+                    await api('/auth/register', {
+                        method: 'POST',
+                        body
+                    });
 
-                form.elements.password.value = '';
+                    AfishaNotifications.success(
+                        'Теперь вы можете войти в аккаунт.',
+                        'Аккаунт успешно создан'
+                    );
 
-            } else {
+                    mode = 'login';
 
-                const data = await api('/auth/login', {
-                    method: 'POST',
-                    body
-                });
+                    renderModal();
 
-                if (!data?.token) {
-                    throw new Error(
-                        'Не удалось получить токен авторизации'
+                    form.elements.password.value = '';
+
+                } else {
+
+                    const data = await api(
+                        '/auth/login',
+                        {
+                            method: 'POST',
+                            body
+                        }
+                    );
+
+                    if (!data?.token) {
+
+                        throw new AfishaAuth.ApiError(
+                            'Не удалось получить токен авторизации.'
+                        );
+                    }
+
+                    AfishaAuth.setToken(data.token);
+
+                    token = AfishaAuth.getToken();
+
+                    authUI();
+
+                    $('modalCover').hidden = true;
+
+                    AfishaNotifications.success(
+                        'Вы успешно вошли в аккаунт.',
+                        'Авторизация выполнена'
                     );
                 }
 
-                AfishaAuth.setToken(data.token);
+            } catch (error) {
 
-                token = AfishaAuth.getToken();
+                showFormError(error);
 
-                authUI();
+            } finally {
 
-                $('modalCover').hidden = true;
+                authLoading = false;
 
-                toast('Вы успешно вошли!');
+                submit.disabled = false;
+
+                submit.textContent = mode === 'register'
+                    ? 'Зарегистрироваться'
+                    : 'Войти';
             }
-
-        } catch (error) {
-
-            $('formError').textContent = error.message;
-
-        } finally {
-
-            submit.disabled = false;
         }
-    });
+    );
 
     // ==============================
     // ВЫХОД ИЗ АККАУНТА
     // ==============================
 
     $('logoutBtn').addEventListener('click', async () => {
+
+        const button = $('logoutBtn');
+
+        const originalText = button.textContent;
+
+        if (button.disabled) {
+            return;
+        }
+
+        button.disabled = true;
+
+        button.textContent = 'Выход…';
 
         try {
 
@@ -648,11 +923,23 @@
 
             authUI();
 
-            toast('Вы вышли из аккаунта');
+            AfishaNotifications.success(
+                'Вы вышли из аккаунта.',
+                'Сессия завершена'
+            );
 
         } catch (error) {
 
-            toast(error.message);
+            showError(
+                error,
+                'Не удалось выйти из аккаунта'
+            );
+
+        } finally {
+
+            button.disabled = false;
+
+            button.textContent = originalText;
         }
     });
 
@@ -660,7 +947,10 @@
     // КНОПКА "МОЙ ПРОФИЛЬ"
     // ==============================
 
-    $('profileBtn').addEventListener('click', openProfile);
+    $('profileBtn').addEventListener(
+        'click',
+        openProfile
+    );
 
     // ==============================
     // ОСТАЛЬНЫЕ КНОПКИ
@@ -669,17 +959,23 @@
     $('refreshBtn').addEventListener('click', load);
 
     $('showMoreBtn').addEventListener('click', () => {
+
         visible += 9;
+
         render();
     });
 
     $('searchInput').addEventListener('input', () => {
+
         visible = 9;
+
         render();
     });
 
     $('sortSelect').addEventListener('change', () => {
+
         visible = 9;
+
         render();
     });
 
@@ -697,7 +993,21 @@
     authUI();
 
     AfishaAuth.getValidToken()
-        .catch(() => {})
+        .catch(error => {
+
+            // Отсутствие активной сессии при открытии
+            // главной страницы не является ошибкой.
+
+            if (
+                error.status !== 401 &&
+                error.status !== 403
+            ) {
+                console.warn(
+                    'Не удалось восстановить сессию:',
+                    error
+                );
+            }
+        })
         .finally(() => {
 
             token = AfishaAuth.getToken();

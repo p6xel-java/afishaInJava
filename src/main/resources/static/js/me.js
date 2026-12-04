@@ -1066,7 +1066,10 @@
 
         } catch (error) {
 
-            alert(error.message);
+            AfishaNotifications.error(
+                error,
+                'Не удалось выйти из аккаунта'
+            );
 
             button.disabled = false;
         }
