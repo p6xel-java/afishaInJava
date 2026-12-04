@@ -10,6 +10,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.HtmlUtils;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 @Service
@@ -32,7 +34,8 @@ public class EventServiceImpl implements EventService {
 
     @Override
     public List<EventResponseDto> getAllEvents() {
-        return eventRepository.findAll().stream()
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Europe/Moscow"));
+        return eventRepository.findByStartDateTimeGreaterThanEqualOrderByStartDateTimeDesc(now).stream()
                 .map(this::mapToResponseDto).toList();
     }
 

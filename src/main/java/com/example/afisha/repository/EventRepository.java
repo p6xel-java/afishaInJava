@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface EventRepository extends JpaRepository<Event, Long> {
@@ -22,5 +23,19 @@ public interface EventRepository extends JpaRepository<Event, Long> {
               AND LOWER(TRIM(e.venue)) = LOWER(TRIM(:venue))
             """)
     boolean existsDuplicate(@Param("title") String title, @Param("venue") String venue);
+
+    List<Event> findByStartDateTimeGreaterThanEqualOrderByStartDateTimeDesc(LocalDateTime now);
+
+    @Modifying
+    @Transactional
+    @Query("""
+        DELETE FROM Event e
+        WHERE e.startDateTime < :now
+        AND NOT EXISTS (
+            SELECT t.id FROM Ticket t
+            WHERE t.event = e
+        )
+        """)
+    int deleteExpiredEvents(@Param("now") LocalDateTime now);
 
 }
